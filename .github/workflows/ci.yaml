@@ -1,0 +1,51 @@
+name: Build MyGo fonts
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fetch upstream repository
+        run: git clone --depth=1 https://go.googlesource.com/image
+
+      - name: Extract TTFs (except Smallcaps) to build/
+        run: |
+          mkdir -p build
+          find image/font/gofont/ttfs -name '*.ttf' ! -name '*Smallcaps*' -exec cp {} build/ \;
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Install fontTools
+        run: pip install fonttools
+
+      - name: Install woff2
+        run: |
+          sudo apt update
+          sudo apt install -y woff2
+
+      - name: Patch fonts
+        run: python3 patch.py build build/MyGoFonts
+
+      - name: Build WOFF2
+        run: |
+          mkdir -p build/MyGoFonts-WOFF2
+          cp build/MyGoFonts/*.ttf build/MyGoFonts-WOFF2/
+          for f in build/MyGoFonts-WOFF2/*.ttf; do woff2_compress "$f"; done
+          rm build/MyGoFonts-WOFF2/*.ttf
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: MyGoFonts
+          path: build/MyGoFonts
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: MyGoFonts-WOFF2
+          path: build/MyGoFonts-WOFF2
